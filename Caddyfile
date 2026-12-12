@@ -1,0 +1,6 @@
+{$APP_DOMAIN} {
+	reverse_proxy app:3000
+}
+{$LIVE_DOMAIN} {
+	reverse_proxy host.docker.internal:7880
+}
