@@ -212,9 +212,12 @@
                 <div id="boardFileName" class="board-file-name hidden"></div>
                 <canvas id="board"></canvas>
                 <div id="pdfControls" class="pdf-controls hidden">
-                    <button id="pdfPrevBtn" class="pdf-btn" title="صفحه قبل">◀</button>
-                    <span id="pdfPageLabel">1</span>
-                    <button id="pdfNextBtn" class="pdf-btn" title="صفحه بعد">▶</button>
+                    <span id="pdfNav" class="pdf-nav">
+                        <button id="pdfPrevBtn" class="pdf-btn" title="صفحه قبل">◀</button>
+                        <input id="pdfPageInput" class="pdf-page-input" type="number" min="1" value="1" title="شماره صفحه">
+                        <button id="pdfNextBtn" class="pdf-btn" title="صفحه بعد">▶</button>
+                    </span>
+                    <button id="hideFileBtn" class="hide-file-btn" title="حذف نمایش فایل">✕ حذف نمایش</button>
                 </div>
             </div>
             <div id="uploadProgress" class="progress hidden"><div id="uploadBar"></div></div>

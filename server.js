@@ -556,6 +556,10 @@ app.delete('/api/classes/:id/files/:fileId', requireMember, (req, res) => {
         return res.status(403).json({ error: 'فقط فرستنده یا معلم می‌تواند این فایل را حذف کند.' });
     }
     req.cls.files.delete(file.id);
+    if (req.cls.currentFile && req.cls.currentFile.id === file.id) {
+        req.cls.currentFile = null;
+        req.cls.pdfPage = 1;
+    }
     io.to(roomName(req.cls.id)).emit('file-removed', { id: file.id });
     res.json({ ok: true });
 });
@@ -732,6 +736,22 @@ io.on('connection', (socket) => {
         cls.lines[cls.boardMode].push(clean);
         if (cls.lines[cls.boardMode].length > 2000) cls.lines[cls.boardMode].shift();
         socket.to(roomName(cls.id)).emit('draw', clean);
+    });
+    socket.on('show-file', (fileId) => {
+        if (me.role !== 'teacher') return;
+        const file = cls.files.get(String(fileId || ''));
+        if (!file) return;
+        cls.currentFile = publicFile(file);
+        cls.pdfPage = 1;
+        cls.boardMode = 'file';
+        socket.to(roomName(cls.id)).emit('file-shared', cls.currentFile);
+        socket.to(roomName(cls.id)).emit('board-mode', 'file');
+    });
+    socket.on('hide-file', () => {
+        if (me.role !== 'teacher') return;
+        cls.currentFile = null;
+        cls.pdfPage = 1;
+        socket.to(roomName(cls.id)).emit('file-hidden');
     });
     socket.on('pdf-page', (page) => {
         if (me.role !== 'teacher') return;

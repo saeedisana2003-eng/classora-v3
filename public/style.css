@@ -298,6 +298,27 @@ input:focus, textarea:focus { outline: none; border-color: var(--blue); }
     font-family: inherit;
 }
 .pdf-btn:hover { color: #7dd3fc; }
+.pdf-nav { display: flex; align-items: center; gap: 6px; direction: ltr; }
+.pdf-page-input {
+    width: 52px;
+    text-align: center;
+    border: none;
+    border-radius: 8px;
+    padding: 4px 2px;
+    font-size: 15px;
+    font-family: inherit;
+}
+.hide-file-btn {
+    border: none;
+    background: #e53935;
+    color: #fff;
+    border-radius: 16px;
+    padding: 5px 12px;
+    font-size: 13px;
+    cursor: pointer;
+    font-family: inherit;
+}
+.hide-file-btn:hover { background: #c62828; }
 
 .progress { height: 8px; background: #dcfce7; border-radius: 6px; margin-top: 10px; overflow: hidden; }
 .progress > div { height: 100%; width: 0; background: var(--green); transition: width 0.2s; }

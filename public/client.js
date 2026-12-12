@@ -578,8 +578,10 @@ function connectSocket() {
     });
     socket.on('file-removed', (data) => {
         state.files = state.files.filter((f) => f.id !== data.id);
+        if (state.currentFile && state.currentFile.id === data.id) clearDisplayedFile();
         renderFileBar();
     });
+    socket.on('file-hidden', () => clearDisplayedFile());
     socket.on('board-mode', (mode) => setBoardMode(mode, false));
     socket.on('pdf-page', (page) => setPdfPage(page, false));
     socket.on('draw', (line) => {
@@ -773,11 +775,13 @@ function setPenActive(on) {
     $('penBtn').classList.toggle('active', on);
 }
 function setPdfPage(page, emitIt) {
-    pdfPage = Math.max(1, page);
-    $('pdfPageLabel').textContent = pdfPage;
+    pdfPage = Math.max(1, Math.floor(page) || 1);
+    $('pdfPageInput').value = pdfPage;
     const frame = $('boardFrame');
     if (state.currentFile && state.currentFile.ext === 'pdf') {
-        frame.src = fileUrl(state.currentFile, false) + '#page=' + pdfPage;
+        // The _p parameter forces the PDF viewer to reload at the new page;
+        // changing only the #page hash is ignored by some browsers.
+        frame.src = fileUrl(state.currentFile, false) + '&_p=' + pdfPage + '#page=' + pdfPage;
     }
     redrawAll();
     if (emitIt && state.socket && state.me && state.me.role === 'teacher') {
@@ -821,8 +825,9 @@ function setBoardMode(mode, emitIt) {
     $('boardImage').style.display =
         showFile && ['jpg', 'jpeg', 'png', 'webp'].includes(state.currentFile.ext) ? 'block' : 'none';
     $('boardFrame').classList.toggle('hidden', !(showFile && state.currentFile.ext === 'pdf'));
-    $('pdfControls').classList.toggle('hidden',
-        !(showFile && state.currentFile.ext === 'pdf' && state.me && state.me.role === 'teacher'));
+    const teacherFile = showFile && state.me && state.me.role === 'teacher';
+    $('pdfControls').classList.toggle('hidden', !teacherFile);
+    $('pdfNav').style.display = teacherFile && state.currentFile.ext === 'pdf' ? 'flex' : 'none';
     $('boardFileName').classList.toggle('hidden',
         !(showFile && !['jpg', 'jpeg', 'png', 'webp', 'pdf'].includes(state.currentFile.ext)));
     penColor = mode === 'blackboard' ? '#ffffff' : '#e53935';
@@ -842,6 +847,19 @@ $('penColor').addEventListener('input', (e) => { penColor = e.target.value; });
 $('penBtn').addEventListener('click', () => setPenActive(!penActive));
 $('pdfPrevBtn').addEventListener('click', () => setPdfPage(pdfPage - 1, true));
 $('pdfNextBtn').addEventListener('click', () => setPdfPage(pdfPage + 1, true));
+function goToTypedPage() {
+    const p = parseInt($('pdfPageInput').value, 10);
+    if (Number.isFinite(p) && p >= 1) setPdfPage(p, true);
+    else $('pdfPageInput').value = pdfPage;
+}
+$('pdfPageInput').addEventListener('change', goToTypedPage);
+$('pdfPageInput').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { goToTypedPage(); e.target.blur(); }
+});
+$('hideFileBtn').addEventListener('click', () => {
+    clearDisplayedFile();
+    if (state.socket) state.socket.emit('hide-file');
+});
 $('clearBtn').addEventListener('click', () => {
     if (boardMode === 'file') {
         linesByMode.file = linesByMode.file.filter((l) => (l.page || 1) !== pdfPage);
@@ -879,11 +897,21 @@ function fileUrl(file, download) {
     return '/api/classes/' + state.myClass.id + '/files/' + file.id +
         '/download?token=' + encodeURIComponent(state.myToken) + (download ? '' : '&inline=1');
 }
+function clearDisplayedFile() {
+    state.currentFile = null;
+    setPenActive(false);
+    pdfPage = 1;
+    $('pdfPageInput').value = '1';
+    $('boardImage').removeAttribute('src');
+    $('boardFrame').removeAttribute('src');
+    $('boardFileName').textContent = '';
+    setBoardMode(boardMode, false);
+}
 function showFile(file) {
     state.currentFile = file;
     setPenActive(false);
     pdfPage = 1;
-    $('pdfPageLabel').textContent = '1';
+    $('pdfPageInput').value = '1';
     const img = $('boardImage');
     const frame = $('boardFrame');
     const nameBox = $('boardFileName');
@@ -918,8 +946,10 @@ function renderFileBar() {
         view.textContent = t('view');
         view.addEventListener('click', () => {
             showFile(file);
-            if (state.me && state.me.role === 'teacher') setBoardMode('file', true);
-            else setBoardMode('file', false);
+            if (state.me && state.me.role === 'teacher') {
+                setBoardMode('file', true);
+                if (state.socket) state.socket.emit('show-file', file.id);
+            } else setBoardMode('file', false);
         });
         chip.appendChild(view);
         const down = document.createElement('a');
