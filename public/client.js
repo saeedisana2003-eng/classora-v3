@@ -545,6 +545,7 @@ function connectSocket() {
         linesByMode.whiteboard = data.lines.whiteboard || [];
         linesByMode.blackboard = data.lines.blackboard || [];
         if (data.currentFile) showFile(data.currentFile);
+        if (data.pdfPage) setPdfPage(data.pdfPage, false);
         setBoardMode(data.boardMode, false);
         updateChatMuteUi();
         updateMicUi();
@@ -580,12 +581,19 @@ function connectSocket() {
         renderFileBar();
     });
     socket.on('board-mode', (mode) => setBoardMode(mode, false));
+    socket.on('pdf-page', (page) => setPdfPage(page, false));
     socket.on('draw', (line) => {
-        currentLines().push(line);
-        drawLine(line);
+        linesByMode[boardMode].push(line);
+        if (boardMode !== 'file' || (line.page || 1) === pdfPage) drawLine(line);
     });
-    socket.on('clear-board', (mode) => {
-        if (linesByMode[mode]) linesByMode[mode].length = 0;
+    socket.on('clear-board', (data) => {
+        const mode = typeof data === 'string' ? data : data.mode;
+        const page = typeof data === 'string' ? null : data.page;
+        if (linesByMode[mode]) {
+            linesByMode[mode] = page
+                ? linesByMode[mode].filter((l) => (l.page || 1) !== page)
+                : [];
+        }
         if (mode === boardMode) redrawAll();
     });
     socket.on('class-deleted', () => {
@@ -745,13 +753,37 @@ $('chatText').addEventListener('keydown', (e) => {
 // ---------- Board ----------
 let boardMode = 'file';
 let penColor = '#e53935';
+let penActive = false;
+let pdfPage = 1;
 let drawing = false;
 let lastPoint = null;
 const linesByMode = { file: [], whiteboard: [], blackboard: [] };
 const canvas = $('board');
 const ctx = canvas.getContext('2d');
 
-function currentLines() { return linesByMode[boardMode]; }
+function currentLines() {
+    if (boardMode === 'file') {
+        return linesByMode.file.filter((l) => (l.page || 1) === pdfPage);
+    }
+    return linesByMode[boardMode];
+}
+function setPenActive(on) {
+    penActive = on;
+    canvas.classList.toggle('pen-on', on);
+    $('penBtn').classList.toggle('active', on);
+}
+function setPdfPage(page, emitIt) {
+    pdfPage = Math.max(1, page);
+    $('pdfPageLabel').textContent = pdfPage;
+    const frame = $('boardFrame');
+    if (state.currentFile && state.currentFile.ext === 'pdf') {
+        frame.src = fileUrl(state.currentFile, false) + '#page=' + pdfPage;
+    }
+    redrawAll();
+    if (emitIt && state.socket && state.me && state.me.role === 'teacher') {
+        state.socket.emit('pdf-page', pdfPage);
+    }
+}
 function resizeCanvas() {
     const wrap = $('boardWrap');
     if (!wrap || !canvas) return;
@@ -789,6 +821,8 @@ function setBoardMode(mode, emitIt) {
     $('boardImage').style.display =
         showFile && ['jpg', 'jpeg', 'png', 'webp'].includes(state.currentFile.ext) ? 'block' : 'none';
     $('boardFrame').classList.toggle('hidden', !(showFile && state.currentFile.ext === 'pdf'));
+    $('pdfControls').classList.toggle('hidden',
+        !(showFile && state.currentFile.ext === 'pdf' && state.me && state.me.role === 'teacher'));
     $('boardFileName').classList.toggle('hidden',
         !(showFile && !['jpg', 'jpeg', 'png', 'webp', 'pdf'].includes(state.currentFile.ext)));
     penColor = mode === 'blackboard' ? '#ffffff' : '#e53935';
@@ -805,13 +839,22 @@ $('modeFileBtn').addEventListener('click', () => setBoardMode('file', true));
 $('modeWhiteBtn').addEventListener('click', () => setBoardMode('whiteboard', true));
 $('modeBlackBtn').addEventListener('click', () => setBoardMode('blackboard', true));
 $('penColor').addEventListener('input', (e) => { penColor = e.target.value; });
+$('penBtn').addEventListener('click', () => setPenActive(!penActive));
+$('pdfPrevBtn').addEventListener('click', () => setPdfPage(pdfPage - 1, true));
+$('pdfNextBtn').addEventListener('click', () => setPdfPage(pdfPage + 1, true));
 $('clearBtn').addEventListener('click', () => {
-    currentLines().length = 0;
+    if (boardMode === 'file') {
+        linesByMode.file = linesByMode.file.filter((l) => (l.page || 1) !== pdfPage);
+    } else {
+        linesByMode[boardMode].length = 0;
+    }
     redrawAll();
-    if (state.socket) state.socket.emit('clear-board');
+    if (state.socket) {
+        state.socket.emit('clear-board', boardMode === 'file' ? pdfPage : null);
+    }
 });
 
-function canDraw() { return state.me && state.me.role === 'teacher'; }
+function canDraw() { return penActive && state.me && state.me.role === 'teacher'; }
 canvas.addEventListener('pointerdown', (event) => {
     if (!canDraw()) return;
     drawing = true;
@@ -821,8 +864,8 @@ canvas.addEventListener('pointerdown', (event) => {
 canvas.addEventListener('pointermove', (event) => {
     if (!drawing || !canDraw() || !lastPoint) return;
     const pos = boardPos(event);
-    const line = { x0: lastPoint.x, y0: lastPoint.y, x1: pos.x, y1: pos.y, color: penColor };
-    currentLines().push(line);
+    const line = { x0: lastPoint.x, y0: lastPoint.y, x1: pos.x, y1: pos.y, color: penColor, page: pdfPage };
+    linesByMode[boardMode].push(line);
     drawLine(line);
     if (state.socket) state.socket.emit('draw', line);
     lastPoint = pos;
@@ -838,6 +881,9 @@ function fileUrl(file, download) {
 }
 function showFile(file) {
     state.currentFile = file;
+    setPenActive(false);
+    pdfPage = 1;
+    $('pdfPageLabel').textContent = '1';
     const img = $('boardImage');
     const frame = $('boardFrame');
     const nameBox = $('boardFileName');

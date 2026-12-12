@@ -182,8 +182,10 @@
             <button id="modeBlackBtn" class="tool-btn teacher-only hidden" data-i18n-title="blackboard" title="تخته سیاه">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="1" fill="#0f1f38" stroke="#64748b"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/><path d="M7 10h6" stroke="#ffffff"/><path d="M7 13h4" stroke="#ffffff"/></svg>
             </button>
-            <label class="tool-btn teacher-only hidden" data-i18n-title="pen" title="مداد">
+            <button id="penBtn" class="tool-btn teacher-only hidden" data-i18n-title="pen" title="مداد">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>
+            </button>
+            <label class="tool-btn color-btn teacher-only hidden" title="رنگ مداد">
                 <input id="penColor" type="color" value="#e53935">
             </label>
             <button id="clearBtn" class="tool-btn teacher-only hidden" data-i18n-title="clearBoard" title="پاک کردن تخته">
@@ -209,6 +211,11 @@
                 <iframe id="boardFrame" class="hidden" title="file"></iframe>
                 <div id="boardFileName" class="board-file-name hidden"></div>
                 <canvas id="board"></canvas>
+                <div id="pdfControls" class="pdf-controls hidden">
+                    <button id="pdfPrevBtn" class="pdf-btn" title="صفحه قبل">◀</button>
+                    <span id="pdfPageLabel">1</span>
+                    <button id="pdfNextBtn" class="pdf-btn" title="صفحه بعد">▶</button>
+                </div>
             </div>
             <div id="uploadProgress" class="progress hidden"><div id="uploadBar"></div></div>
             <div id="fileBar" class="file-bar"></div>

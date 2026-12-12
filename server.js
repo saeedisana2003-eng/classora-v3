@@ -378,6 +378,7 @@ app.post('/api/classes', requireTeacher, (req, res) => {
         files: new Map(),
         chatMuted: false,
         boardMode: 'file', // file | whiteboard | blackboard
+        pdfPage: 1,
         lines: { file: [], whiteboard: [], blackboard: [] },
         currentFile: null,
         participants: new Map() // socketId -> { name, role, micOn, handRaised }
@@ -612,6 +613,7 @@ io.on('connection', (socket) => {
         files: [...cls.files.values()].map(publicFile),
         chatMuted: cls.chatMuted,
         boardMode: cls.boardMode,
+        pdfPage: cls.pdfPage,
         lines: cls.lines,
         currentFile: cls.currentFile
     });
@@ -723,17 +725,31 @@ io.on('connection', (socket) => {
         const clean = {
             x0: Number(line.x0), y0: Number(line.y0),
             x1: Number(line.x1), y1: Number(line.y1),
-            color: String(line.color || '#e53935').slice(0, 20)
+            color: String(line.color || '#e53935').slice(0, 20),
+            page: Math.max(1, Math.min(9999, Number(line.page) || 1))
         };
         if ([clean.x0, clean.y0, clean.x1, clean.y1].some((n) => !Number.isFinite(n))) return;
         cls.lines[cls.boardMode].push(clean);
         if (cls.lines[cls.boardMode].length > 2000) cls.lines[cls.boardMode].shift();
         socket.to(roomName(cls.id)).emit('draw', clean);
     });
-    socket.on('clear-board', () => {
+    socket.on('pdf-page', (page) => {
         if (me.role !== 'teacher') return;
-        cls.lines[cls.boardMode] = [];
-        io.to(roomName(cls.id)).emit('clear-board', cls.boardMode);
+        const p = Number(page);
+        if (!Number.isFinite(p)) return;
+        cls.pdfPage = Math.max(1, Math.min(9999, Math.floor(p)));
+        socket.to(roomName(cls.id)).emit('pdf-page', cls.pdfPage);
+    });
+    socket.on('clear-board', (page) => {
+        if (me.role !== 'teacher') return;
+        const p = Number(page);
+        if (cls.boardMode === 'file' && Number.isFinite(p) && p >= 1) {
+            cls.lines.file = cls.lines.file.filter((l) => (l.page || 1) !== Math.floor(p));
+            io.to(roomName(cls.id)).emit('clear-board', { mode: 'file', page: Math.floor(p) });
+        } else {
+            cls.lines[cls.boardMode] = [];
+            io.to(roomName(cls.id)).emit('clear-board', { mode: cls.boardMode, page: null });
+        }
     });
 
     // Audio signaling (WebRTC mesh, audio only). The server only relays
